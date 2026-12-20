@@ -1,0 +1,165 @@
+{
+  "_meta": {
+    "version": "1.0",
+    "grounding_rule": "Only use facts in this file. Never invent metrics, user counts, employers, or skills. Rephrase for JD keywords, but do not add claims.",
+    "fill_before_use": [
+      "contact.email",
+      "contact.phone"
+    ],
+    "about": "This file contains fake data for a fictional person. Replace every value with your real details in a copy named portfolio_master.json. Do not edit this example file with real personal data."
+  },
+  "contact": {
+    "name": "Alex Rivera",
+    "email": "alex.rivera@example.com",
+    "phone": "+1-555-0100",
+    "location": "Austin, TX",
+    "linkedin": "https://www.linkedin.com/in/alex-rivera-example",
+    "github": "https://github.com/alex-rivera-example"
+  },
+  "education": [
+    {
+      "degree": "B.S. Computer Science (third year)",
+      "institution": "Example University",
+      "location": "Austin, TX"
+    }
+  ],
+  "base_summary": "Third-year Computer Science student with sample experience in Python, FastAPI, and SQL. Builds small automation and data tools, including a demo tutoring app and a demo vision prototype.",
+  "experience": [
+    {
+      "id": "demo_internship",
+      "role": "Software Automation Intern",
+      "company": "Northwind Demo Co.",
+      "start": "2026-06",
+      "end": "2026-08",
+      "bullets": [
+        "Wrote sample scripts to move records between two demo databases",
+        "Documented example workflows for a fictional operations team"
+      ]
+    },
+    {
+      "id": "demo_teaching",
+      "role": "Lab Assistant (Demo)",
+      "company": "Example University",
+      "start": "2025-09",
+      "end": "Present",
+      "bullets": [
+        "Helped other students with sample Python exercises",
+        "Prepared fictional lab notes"
+      ]
+    }
+  ],
+  "certifications": [
+    {
+      "name": "Example Cloud Foundations (Demo)",
+      "date": "2026-05"
+    },
+    {
+      "name": "Example Data Analytics Course (Demo)",
+      "date": "2026-02"
+    }
+  ],
+  "skills": {
+    "languages": [
+      "Python",
+      "Java",
+      "SQL"
+    ],
+    "databases": [
+      "PostgreSQL",
+      "SQLite"
+    ],
+    "backend_and_tools": [
+      "FastAPI",
+      "Playwright",
+      "n8n",
+      "Docker"
+    ],
+    "ml_and_ai": [
+      "PyTorch",
+      "scikit-learn"
+    ],
+    "analytics": [
+      "Pandas"
+    ]
+  },
+  "projects": [
+    {
+      "id": "sample_agent",
+      "name": "Sample Tool-Calling Agent",
+      "one_liner": "Demo ReAct-style agent built from scratch in Python for a fictional task list.",
+      "tags": [
+        "ai agents",
+        "llm",
+        "tool calling",
+        "python"
+      ],
+      "bullets": [
+        "Built a demo agent loop with tool calls in plain Python",
+        "Kept the example small so each step is easy to read"
+      ]
+    },
+    {
+      "id": "sample_tutor",
+      "name": "Sample Language Tutor",
+      "one_liner": "Demo quiz and tutor app for fictional vocabulary practice.",
+      "tags": [
+        "education",
+        "web",
+        "demo"
+      ],
+      "bullets": [
+        "Created a demo quiz flow with sample questions",
+        "Added an example progress page"
+      ]
+    },
+    {
+      "id": "sample_vision",
+      "name": "Sample Object Counter",
+      "one_liner": "Demo computer vision prototype that counts fictional items in sample photos.",
+      "tags": [
+        "computer vision",
+        "demo",
+        "pytorch"
+      ],
+      "bullets": [
+        "Trained a small demo model on synthetic shapes",
+        "Reported example counts for test images"
+      ]
+    },
+    {
+      "id": "sample_dashboard",
+      "name": "Sample Sales Dashboard",
+      "one_liner": "Demo dashboard that charts fictional monthly sales data.",
+      "tags": [
+        "analytics",
+        "data",
+        "demo"
+      ],
+      "bullets": [
+        "Built example charts from a generated CSV file",
+        "Added sample filters for a fictional store list"
+      ]
+    },
+    {
+      "id": "sample_blueprint",
+      "name": "Sample Sensor Blueprint (Blueprint)",
+      "one_liner": "Paper blueprint for a fictional sensor board with sample readings.",
+      "tags": [
+        "hardware",
+        "blueprint",
+        "demo"
+      ],
+      "status": "blueprint",
+      "bullets": [
+        "Sketched a demo sensor circuit on paper",
+        "Listed example parts for a fictional prototype"
+      ]
+    }
+  ],
+  "application_defaults": {
+    "work_authorization": "",
+    "notice_period": "",
+    "expected_stipend": "",
+    "notes": "Placeholder for future use. The current code does not read these fields."
+  }
+}

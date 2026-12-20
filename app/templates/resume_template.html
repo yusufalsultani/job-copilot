@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>{{ c.name }} - Resume</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 11mm 13mm;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 9.6pt;
+            line-height: 1.32;
+            color: #111;
+            margin: 0;
+        }
+
+        h1 {
+            font-size: 19pt;
+            margin: 0 0 2px;
+            letter-spacing: 0.3px;
+        }
+
+        .contact {
+            font-size: 9pt;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        h2 {
+            font-size: 10pt;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            border-bottom: 1px solid #222;
+            margin: 9px 0 4px;
+            padding-bottom: 1px;
+        }
+
+        .entry {
+            margin-bottom: 4px;
+            break-inside: avoid;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .row .t {
+            font-weight: bold;
+        }
+
+        .row .d {
+            white-space: nowrap;
+            color: #333;
+        }
+
+        .sub {
+            color: #333;
+        }
+
+        ul {
+            margin: 2px 0 3px 16px;
+            padding: 0;
+        }
+
+        li {
+            margin: 0 0 1px;
+        }
+
+        p {
+            margin: 0;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>{{ c.name }}</h1>
+    <div class="contact">
+        {{ c.email }} | {{ c.phone }} | {{ c.location }}<br>
+        <a href="{{ c.linkedin }}">{{ c.linkedin }}</a> | <a href="{{ c.github }}">{{ c.github }}</a>
+    </div>
+
+    <h2>Summary</h2>
+    <p>{{ summary }}</p>
+
+    <h2>Education</h2>
+    {% for e in education %}
+    <div class="entry">
+        <div class="row"><span class="t">{{ e.institution }}</span><span class="d">{{ e.location }}</span></div>
+        <div class="sub">{{ e.degree }}</div>
+    </div>
+    {% endfor %}
+
+    <h2>Experience</h2>
+    {% for x in experience %}
+    <div class="entry">
+        <div class="row">
+            <span class="t">{{ x.role }}{% if x.company %}, {{ x.company }}{% endif %}</span>
+            <span class="d">{{ x.start|mdate }} &ndash; {{ x.end|mdate }}</span>
+        </div>
+        <ul>{% for b in x.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+    </div>
+    {% endfor %}
+
+    <h2>Projects</h2>
+    {% for p in projects %}
+    <div class="entry">
+        <div class="row">
+            <span class="t">{{ p.name }}{% if p.status and (p.status|lower) not in (p.name|lower) %} ({{ p.status|title
+                }}){% endif %}</span>
+        </div>
+        <ul>{% for b in p.bullets %}<li>{{ b }}</li>{% endfor %}</ul>
+    </div>
+    {% endfor %}
+
+    <h2>Skills</h2>
+    {% for label, items in skills %}
+    <p><strong>{{ label }}:</strong> {{ items|join(", ") }}</p>
+    {% endfor %}
+
+    <h2>Certifications</h2>
+    <ul>
+        {% for cert in certs %}
+        <li>{{ cert.name }} ({{ cert.date|mdate }})</li>
+        {% endfor %}
+    </ul>
+
+</body>
+
+</html>

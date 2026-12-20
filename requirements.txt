@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+playwright
+pydantic
+httpx
+python-dotenv
+jinja2

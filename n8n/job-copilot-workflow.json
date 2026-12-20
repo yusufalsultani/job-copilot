@@ -1,0 +1,697 @@
+{
+  "name": "Job Copilot",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -3744,
+        272
+      ],
+      "id": "1b57cdee-45be-466a-8db5-b64892b2650f",
+      "name": "Telegram Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $input.first().json.message || {};\nconst text = (msg.text || '').trim();\nconst chatId = msg.chat && msg.chat.id;\n// Only this Telegram chat may use the bot:\nconst ALLOWED_CHAT_ID = '';\nif (!text) throw new Error('Message has no text');\nif (!ALLOWED_CHAT_ID) {\n  throw new Error('ALLOWED_CHAT_ID is not set. Open the Parse Message node and set it to your Telegram chat ID.');\n}\nif (String(chatId) !== String(ALLOWED_CHAT_ID)) {\n  throw new Error('Blocked chat id: ' + chatId);\n}\nconst m = text.match(/https?:\\/\\/\\S+/);\nconst url = m ? m[0] : '';\nconst urlOnly = !!m && text.length < url.length + 40;\nreturn [{ json: { chatId, url, jdText: urlOnly ? '' : text } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3520,
+        272
+      ],
+      "id": "8b1f6b20-30f9-49e0-b9b2-421604dbf0f8",
+      "name": "Parse Message"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cc1c15d8-b2c0-4500-9556-b7b11b69638e",
+              "leftValue": "={{ $json.jdText }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -3296,
+        272
+      ],
+      "id": "7851f10f-364c-4697-9440-854062c77630",
+      "name": "Scrape URL?"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://r.jina.ai/' + $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "text/plain"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 45000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -3088,
+        160
+      ],
+      "id": "5f77cce2-32ac-487f-92ee-2b6aed2e4651",
+      "name": "Jina Reader"
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $('Parse Message').first().json;\nlet jd = p.jdText;\nif (!jd) jd = $input.first().json.data || '';\njd = String(jd).replace(/[ \\t]+\\n/g, '\\n').replace(/\\n{3,}/g, '\\n\\n').slice(0, 6000);\nif (jd.trim().length < 80) {\n  throw new Error('Could not read the job description. Paste the JD text instead of the link.');\n}\nreturn [{ json: { ...p, jd } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2864,
+        272
+      ],
+      "id": "b6b8dd1f-7cbf-4ab4-a8e4-07c618f003af",
+      "name": "Prepare JD"
+    },
+    {
+      "parameters": {
+        "url": "http://127.0.0.1:8000/profile",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2640,
+        272
+      ],
+      "id": "4bf18e9b-0cc5-4a16-a35f-ce2843ca39d4",
+      "name": "Get Profile"
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Prepare JD').first().json;\nconst m = $input.first().json;\n\nconst profile = {\n  base_summary: m.base_summary,\n  skills: m.skills,\n  experience: m.experience.map(e => ({ role: e.role, company: e.company, bullets: e.bullets })),\n  certifications: m.certifications.map(c => c.name),\n  projects: m.projects.map(p => ({\n    id: p.id, name: p.name, summary: p.one_liner, tags: p.tags, status: p.status || 'built', bullets: p.bullets\n  }))\n};\n\nconst system = [\n  'You are a strict, honest career assistant. You tailor a job application using ONLY the facts in CANDIDATE_PROFILE.',\n  'Never invent employers, metrics, numbers, user counts, tools, skills, certifications or outcomes.',\n  'You may reorder emphasis and mirror job-description keywords ONLY where the candidate genuinely has that skill or experience.',\n  'If the job requires something the candidate lacks, do not claim it; mention it as the gap in fit_reason.',\n  'Projects marked blueprint or concept must not be described as built or deployed.',\n  'Return ONLY one JSON object, with no extra text.'\n].join(' ');\n\nconst user = `CANDIDATE_PROFILE:\n${JSON.stringify(profile)}\n\nJOB_DESCRIPTION:\n${ctx.jd}\n\nReturn JSON with exactly these keys:\n{\n  \"company\": string,\n  \"role\": string,\n  \"fit_score\": integer 1-10 (honest: 9-10 nearly all requirements met, 6-8 good match with small gaps, 3-5 partial, 1-2 unrelated),\n  \"fit_reason\": string (max 40 words, name the biggest gap),\n  \"project_ids\": [exactly 3 ids copied from CANDIDATE_PROFILE.projects, most relevant first],\n  \"summary\": string (max 45 words, 2 sentences, only profile facts),\n  \"project_bullets\": { \"<project id>\": [2 short bullets, each max 22 words, rephrasing ONLY that project's given facts] },\n  \"cover_note\": string (max 110 words, first person, factual, no placeholders, no invented claims),\n  \"screening_answers\": { \"<short phrase taken from a screening question in the JD>\": \"<answer using only profile facts, or empty string>\" } (use {} if the JD has no explicit questions)\n}`;\n\nreturn [{ json: { payload: {\n  model: 'openai/gpt-oss-120b',\n  temperature: 0.2,\n  max_completion_tokens: 3500,\n  reasoning_effort: 'low',\n  response_format: { type: 'json_object' },\n  messages: [ { role: 'system', content: system }, { role: 'user', content: user } ]\n} } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2416,
+        272
+      ],
+      "id": "ca2d3040-f557-4802-ae9a-adbcbc205fea",
+      "name": "Build Groq Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2224,
+        272
+      ],
+      "id": "6d1a0ece-a1ca-401d-a5f0-df4b521a8619",
+      "name": "Groq",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Prepare JD').first().json;\nconst profile = $('Get Profile').first().json;\nconst raw = ($input.first().json.choices || [{}])[0].message?.content || '{}';\nlet r;\ntry { r = JSON.parse(raw); }\ncatch (e) { throw new Error('Groq returned invalid JSON: ' + raw.slice(0, 200)); }\n\nconst byId = {};\nfor (const p of profile.projects) byId[p.id] = p;\n\nlet ids = [...new Set((r.project_ids || []).filter(id => byId[id]))];\nfor (const p of profile.projects) { if (ids.length >= 3) break; if (!ids.includes(p.id)) ids.push(p.id); }\nids = ids.slice(0, 3);\n\nconst projectBullets = {};\nfor (const id of ids) {\n  const b = r.project_bullets && r.project_bullets[id];\n  if (Array.isArray(b) && b.length) projectBullets[id] = b.slice(0, 3).map(String);\n}\n\nconst answers = {};\nfor (const [k, v] of Object.entries(r.screening_answers || {})) {\n  if (k && v && String(v).trim()) answers[k] = String(v).trim();\n}\n\nconst score = Math.max(1, Math.min(10, Math.round(Number(r.fit_score) || 1)));\n\nreturn [{ json: {\n  chatId: ctx.chatId,\n  applyUrl: ctx.url,\n  company: r.company || 'Company',\n  role: r.role || 'Role',\n  score,\n  reason: r.fit_reason || '',\n  projectIds: ids,\n  projectNames: ids.map(id => byId[id].name),\n  summary: r.summary || '',\n  projectBullets,\n  coverNote: r.cover_note || '',\n  answers\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1984,
+        272
+      ],
+      "id": "f674ff42-c138-4fc7-b9be-5655b0fb3254",
+      "name": "Parse Result"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1573d6cc-9708-4554-8a80-78a1b953d659",
+              "leftValue": "={{ $json.score }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              },
+              "rightValue": 6
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1760,
+        272
+      ],
+      "id": "2f909870-2518-4a3f-996e-b34497ced68d",
+      "name": "Good Fit?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/generate-resume",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ company: $json.company, role: $json.role, summary: $json.summary, project_ids: $json.projectIds, project_bullets: $json.projectBullets }) }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1536,
+        160
+      ],
+      "id": "78655526-4dc8-4960-97c6-fffb1ed22836",
+      "name": "Generate Resume"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Parse Result').first().json;\nconst g = $input.first().json;\nconst clean = s => String(s || '').replace(/[_*`\\[\\]]/g, ' ');\nconst lines = [];\nlines.push(`${clean(r.role)} at ${clean(r.company)}`);\nlines.push(`Match score: ${r.score}/10`);\nlines.push(`Why: ${clean(r.reason)}`);\nlines.push('');\nlines.push('Projects chosen: ' + r.projectNames.map(clean).join(', '));\nlines.push(g.one_page ? 'PDF: 1 page' : `WARNING: PDF is ${g.pages} pages`);\nlines.push('');\nlines.push('Summary on resume:');\nlines.push(clean(r.summary));\nfor (const id of r.projectIds) {\n  const b = r.projectBullets[id];\n  if (b) { lines.push(''); lines.push(id.replace(/_/g, ' ') + ':'); b.forEach(x => lines.push('- ' + clean(x))); }\n}\nlines.push('');\nlines.push('Cover note:');\nlines.push(clean(r.coverNote));\nif (Object.keys(r.answers).length) {\n  lines.push('');\n  lines.push('Screening answers:');\n  for (const [k, v] of Object.entries(r.answers)) lines.push(clean(k) + ': ' + clean(v));\n}\nlines.push('');\nlines.push('Check the bullets against your real experience before approving.');\nif (!r.applyUrl) lines.push('Note: no application link was given, so auto-fill cannot open a form.');\nlet text = lines.join('\\n');\nif (text.length > 3800) text = text.slice(0, 3800) + '...';\nreturn [{ json: { ...g, approvalText: text } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1328,
+        160
+      ],
+      "id": "4e8aafaa-ac2c-49df-9483-61f8628bdd00",
+      "name": "Compose Approval"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'http://127.0.0.1:8000' + $json.download_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1104,
+        160
+      ],
+      "id": "cbc2e677-f29c-4604-841c-3d9e70e93e9f",
+      "name": "Download PDF"
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "={{ $('Parse Result').first().json.chatId }}",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "={{ 'Tailored resume for ' + $('Parse Result').first().json.company }}"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -880,
+        160
+      ],
+      "id": "2c77860b-3c01-4ef6-b65e-0df5ff6707fb",
+      "name": "Send PDF"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Parse Result').first().json.chatId }}",
+        "message": "={{ $('Compose Approval').first().json.approvalText }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve & Auto-Fill",
+            "disapproveLabel": "Skip"
+          }
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -656,
+        160
+      ],
+      "id": "daddf5b4-e2e7-4241-8fd0-7797b1de6010",
+      "name": "Approve Application?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1ffcfd83-02f9-4974-8d3f-53f8fe0acb8b",
+              "leftValue": "={{ $json.data.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -448,
+        160
+      ],
+      "id": "35b38767-aaea-4dd0-b244-895f852f09d2",
+      "name": "Approved?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b576472e-0598-45f9-947c-381e21405115",
+              "leftValue": "={{ $('Parse Result').first().json.applyUrl }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -224,
+        80
+      ],
+      "id": "5c9b7e4c-296a-48f3-a66e-8d2ada36efe6",
+      "name": "Has Apply URL?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/autofill",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ url: $('Parse Result').first().json.applyUrl, filename: $('Generate Resume').first().json.filename, cover_note: $('Parse Result').first().json.coverNote, answers: $('Parse Result').first().json.answers }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "baf4f5da-0bc7-4de5-8149-91353f1aef09",
+      "name": "Start Autofill"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Parse Result').first().json.chatId }}",
+        "text": "A Chromium window is opening on your laptop. Review the form and click Submit yourself. Close the window when you are done.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6f94cb4d-accb-44cc-bd3f-b47124e0f0cd",
+      "name": "Tell: Browser Opened"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Parse Result').first().json.chatId }}",
+        "text": "Approved, but you pasted the job text without a link, so I cannot open a form. Your resume is saved in the output folder; send me the job link next time to auto-fill.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        160
+      ],
+      "id": "a5ff2ce8-ba6d-4a7a-8a60-5574e7bc846d",
+      "name": "Tell: No URL"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Parse Result').first().json.chatId }}",
+        "text": "Skipped. Nothing was filled or submitted.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -224,
+        288
+      ],
+      "id": "9396f176-4e45-45a9-90c9-ec48547e4681",
+      "name": "Tell: Skipped"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Parse Result').first().json.chatId }}",
+        "text": "={{ 'Skipped ' + $json.role + ' at ' + $json.company + ': match score ' + $json.score + '/10. ' + $json.reason }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -1536,
+        400
+      ],
+      "id": "30508ee4-b4a6-40f7-b425-3d147258a5fe",
+      "name": "Tell: Low Fit"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Parse Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Message": {
+      "main": [
+        [
+          {
+            "node": "Scrape URL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape URL?": {
+      "main": [
+        [
+          {
+            "node": "Jina Reader",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare JD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jina Reader": {
+      "main": [
+        [
+          {
+            "node": "Prepare JD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare JD": {
+      "main": [
+        [
+          {
+            "node": "Get Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Profile": {
+      "main": [
+        [
+          {
+            "node": "Build Groq Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Groq Request": {
+      "main": [
+        [
+          {
+            "node": "Groq",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq": {
+      "main": [
+        [
+          {
+            "node": "Parse Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Result": {
+      "main": [
+        [
+          {
+            "node": "Good Fit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Good Fit?": {
+      "main": [
+        [
+          {
+            "node": "Generate Resume",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell: Low Fit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Resume": {
+      "main": [
+        [
+          {
+            "node": "Compose Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Approval": {
+      "main": [
+        [
+          {
+            "node": "Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF": {
+      "main": [
+        [
+          {
+            "node": "Send PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send PDF": {
+      "main": [
+        [
+          {
+            "node": "Approve Application?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Application?": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Has Apply URL?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell: Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Apply URL?": {
+      "main": [
+        [
+          {
+            "node": "Start Autofill",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell: No URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Autofill": {
+      "main": [
+        [
+          {
+            "node": "Tell: Browser Opened",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1,
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

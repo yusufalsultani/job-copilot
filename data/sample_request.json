@@ -1,0 +1,10 @@
+{
+    "company": "Acme Demo Co.",
+    "role": "AI Engineering Intern",
+    "summary": "Third-year Computer Science student with sample experience in Python and FastAPI, including a demo tool-calling agent and a demo tutoring app.",
+    "project_ids": [
+        "sample_agent",
+        "sample_tutor",
+        "sample_vision"
+    ]
+}
