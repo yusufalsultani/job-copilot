@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest an improvement or a new use case.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing an idea. Do not include API keys, bot tokens, chat IDs, or real personal data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the current limitation or the task that is hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe what you want Job Copilot to do.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any other ways to solve this?
+  - type: textarea
+    id: context
+    attributes:
+      label: Extra context
+      description: Examples, screenshots without personal data, or related issues.
