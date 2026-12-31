@@ -1,7 +1,34 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local profile data
+data/portfolio_master.json
+
+# Generated files
+output/
+*.pdf
+
+# Python
 .venv/
 __pycache__/
 *.pyc
-.env
-output/
+.pytest_cache/
+
+# Logs
 logs/
-data/portfolio_master.json
+
+# Browser profiles and caches
+browser_profile/
+browser_profiles/
+user_data/
+playwright/
+ms-playwright/
+.playwright/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
